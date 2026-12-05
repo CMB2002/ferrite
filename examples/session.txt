@@ -1,0 +1,10 @@
+# Example ferrite-cli session. Run with:  ferrite-cli < examples/session.txt
+SELL 1 10 101          # resting ask
+SELL 2 5  102 GTC      # deeper ask
+BUY  3 4  101          # crosses: trades 4 @ 101 against order 1
+BOOK
+CANCEL 2
+BUY  4 20 100          # resting bid
+MODIFY 4 15 100        # reduce in place, keeps priority
+SELL 5 30 MKT          # market sell sweeps the bid, remainder cancelled
+BOOK

@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: ${{ matrix.os }} / ${{ matrix.compiler }} / ${{ matrix.preset }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, compiler: gcc-14,   cxx: g++-14,     preset: release }
+          - { os: ubuntu-24.04, compiler: gcc-14,   cxx: g++-14,     preset: asan }
+          - { os: ubuntu-24.04, compiler: clang-18, cxx: clang++-18, preset: tsan }
+          - { os: macos-15,     compiler: apple-clang, cxx: clang++, preset: release }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Install tools
+        if: runner.os == 'macOS'
+        run: brew install ninja
+      - name: Configure
+        run: cmake --preset ${{ matrix.preset }} -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+      - name: Build
+        run: cmake --build --preset ${{ matrix.preset }}
+      - name: Test
+        run: ctest --preset ${{ matrix.preset }}
+
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          find include src apps bench tests -name '*.?pp' -print0 \
+            | xargs -0 clang-format-18 --dry-run --Werror
+
+  clang-tidy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build clang-tidy-18
+      - run: cmake --preset debug -DCMAKE_CXX_COMPILER=clang++-18
+      - run: run-clang-tidy-18 -p build/debug -quiet 'src/.*|apps/.*'
